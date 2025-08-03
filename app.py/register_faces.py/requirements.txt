@@ -1,0 +1,83 @@
+import streamlit as st
+import cv2
+import numpy as np
+import face_recognition
+import pickle
+
+st.set_page_config(page_title="Biometric Face Recognition App")
+
+try:
+    with open("face_data.pkl", "rb") as f:
+        known_encodings, known_names = pickle.load(f)
+except FileNotFoundError:
+    st.error("Face data not found. Run register_faces.py first.")
+    st.stop()
+
+st.title("👤 Biometric Face Recognition")
+run = st.checkbox("Start Camera")
+
+FRAME_WINDOW = st.image([])
+
+if run:
+    cap = cv2.VideoCapture(0)
+
+    while run:
+        ret, frame = cap.read()
+        if not ret:
+            st.error("Failed to capture from webcam.")
+            break
+
+        small_frame = cv2.resize(frame, (0, 0), fx=0.25, fy=0.25)
+        rgb_frame = small_frame[:, :, ::-1]
+
+        face_locations = face_recognition.face_locations(rgb_frame)
+        face_encodings = face_recognition.face_encodings(rgb_frame, face_locations)
+
+        for (top, right, bottom, left), face_encoding in zip(face_locations, face_encodings):
+            matches = face_recognition.compare_faces(known_encodings, face_encoding)
+            name = "Unknown"
+
+            if True in matches:
+                name = known_names[matches.index(True)]
+
+            top *= 4
+            right *= 4
+            bottom *= 4
+            left *= 4
+
+            cv2.rectangle(frame, (left, top), (right, bottom), (0, 255, 0), 2)
+            cv2.putText(frame, name, (left, top - 10),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
+
+        FRAME_WINDOW.image(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+
+    cap.release()
+  import face_recognition
+import os
+import pickle
+
+KNOWN_FACES_DIR = "known_faces"
+known_encodings = []
+known_names = []
+
+for filename in os.listdir(KNOWN_FACES_DIR):
+    if filename.endswith((".jpg", ".png")):
+        name = os.path.splitext(filename)[0]
+        img_path = os.path.join(KNOWN_FACES_DIR, filename)
+        image = face_recognition.load_image_file(img_path)
+        encodings = face_recognition.face_encodings(image)
+
+        if encodings:
+            known_encodings.append(encodings[0])
+            known_names.append(name)
+            print(f"[+] Registered {name}")
+        else:
+            print(f"[!] No face found in {filename}")
+
+with open("face_data.pkl", "wb") as f:
+    pickle.dump((known_encodings, known_names), f)
+    print("[✓] face_data.pkl saved.")
+streamlit
+face_recognition
+opencv-python
+numpy
